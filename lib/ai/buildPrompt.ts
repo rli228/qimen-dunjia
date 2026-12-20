@@ -8,6 +8,7 @@ import type { QimenChart, Pattern, GanInteraction } from '@/lib/qimen/types';
 import type { InterpretationResult } from '@/lib/qimen/interpretation/interpreter';
 import { PALACE_NAMES, PALACE_WUXING } from '@/lib/qimen/constants';
 import { JIEQI_WUXING } from '@/lib/qimen/interpretation/data/gateWuxing';
+import { jieQiLabel } from '@/lib/qimen/algorithm';
 import type { PalaceIndex } from '@/lib/qimen/constants';
 
 export type EventType = '求财' | '事业' | '婚姻' | '出行' | '健康' | '综合';
@@ -32,7 +33,7 @@ export function buildCompactUserMessage(
   const lines: string[] = [];
 
   // 只保留关键信息
-  lines.push(`${chart.dunType}${chart.juNumber}局，${chart.yuan}，${chart.jieQi}`);
+  lines.push(`${chart.dunType}${chart.juNumber}局，${chart.yuan}，${jieQiLabel(chart)}`);
   lines.push(`值符${chart.zhiFu}，值使${chart.zhiShi}门`);
 
   // 格局（只列名称）
@@ -66,7 +67,7 @@ export function serializeChart(chart: QimenChart): string {
 
   // 基本信息
   lines.push(`【基本信息】`);
-  lines.push(`${chart.dunType}${chart.juNumber}局 · ${chart.yuan} · 节气：${chart.jieQi}`);
+  lines.push(`${chart.dunType}${chart.juNumber}局 · ${chart.yuan} · 节气：${jieQiLabel(chart)}`);
   lines.push(`四柱：${chart.siZhu.year.gan}${chart.siZhu.year.zhi}年 ${chart.siZhu.month.gan}${chart.siZhu.month.zhi}月 ${chart.siZhu.day.gan}${chart.siZhu.day.zhi}日 ${chart.siZhu.hour.gan}${chart.siZhu.hour.zhi}时`);
   lines.push(`值符：${chart.zhiFu}  值使：${chart.zhiShi}门`);
   lines.push(`旬首：${chart.xunShou}  空亡：${chart.kongWang.join('、')}`);

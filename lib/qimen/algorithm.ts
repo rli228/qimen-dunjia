@@ -264,6 +264,11 @@ export function layoutShenPan(
 /**
  * 根据输入时间生成完整的奇门遁甲盘面
  */
+/** 节气显示：定局节气与实际节气不同时（置闰法超神/置闰）两者都标出 */
+export function jieQiLabel(chart: Pick<QimenChart, 'jieQi' | 'juJieQi'>): string {
+  return chart.juJieQi === chart.jieQi ? chart.jieQi : `${chart.juJieQi}局（实际节气${chart.jieQi}）`;
+}
+
 export function generateChart(input: ChartInput): QimenChart {
   // 1. 四柱
   const siZhu = getSiZhu(input);
@@ -272,7 +277,7 @@ export function generateChart(input: ChartInput): QimenChart {
   const jieQiInfo = getJieQiInfo(input);
 
   // 3. 定局（拆补法）
-  const { yuan, juNumber, dunType } = getYuanAndJu(input, jieQiInfo);
+  const { jieQi: juJieQi, yuan, juNumber, dunType } = getYuanAndJu(input, jieQiInfo);
 
   // 4. 地盘
   const diPan = layoutDiPan(juNumber, dunType);
@@ -333,6 +338,7 @@ export function generateChart(input: ChartInput): QimenChart {
     input,
     siZhu,
     jieQi: jieQiInfo.current,
+    juJieQi,
     yuan,
     dunType,
     juNumber,

@@ -59,7 +59,8 @@ export interface QimenChart {
 
   // 基础信息
   siZhu: SiZhu;                  // 四柱
-  jieQi: JieQi;                  // 当前节气
+  jieQi: JieQi;                  // 当前节气（实际交节，定月令）
+  juJieQi: JieQi;                // 定局所用节气（置闰法超神/置闰时与 jieQi 不同）
   yuan: '上元' | '中元' | '下元'; // 三元
   dunType: '阳遁' | '阴遁';      // 阴阳遁
   juNumber: number;              // 局数（1-9）

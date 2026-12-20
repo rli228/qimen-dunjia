@@ -132,13 +132,14 @@ export function getDunType(jieQi: JieQi): '阳遁' | '阴遁' {
  * 根据定局方法分发
  */
 export function getYuanAndJu(input: ChartInput, jieQiInfo: JieQiInfo): {
+  jieQi: JieQi;
   yuan: '上元' | '中元' | '下元';
   juNumber: number;
   dunType: '阳遁' | '阴遁';
 } {
   const method = input.method || '拆补法';
   return method === '置闰法'
-    ? getYuanAndJuZhiRun(input, jieQiInfo)
+    ? getYuanAndJuZhiRun(input)
     : getYuanAndJuChaiBu(input, jieQiInfo);
 }
 
@@ -166,6 +167,7 @@ function getYuanByFuTouZhi(fuTouZhi: string): '上元' | '中元' | '下元' {
  *   依据：张志春《神奇之门》中编第二章第六节（书页 62、65）。
  */
 function getYuanAndJuChaiBu(input: ChartInput, jieQiInfo: JieQiInfo): {
+  jieQi: JieQi;
   yuan: '上元' | '中元' | '下元';
   juNumber: number;
   dunType: '阳遁' | '阴遁';
@@ -187,14 +189,54 @@ function getYuanAndJuChaiBu(input: ChartInput, jieQiInfo: JieQiInfo): {
 }
 
 /**
- * 置闰法定局
+ * 置闰法（超神接气置闰）定局
  *
- * 核心逻辑：
- * 1. 找到节气当天或之前最近的旬首（甲日），即符头
- * 2. 从符头起：第0-4天=上元，第5-9天=中元，第10-14天=下元
- * 3. 第15天及以后（闰奇）= 使用下一节气上元局数
+ * 1. 每 15 天一个"节"，起于上元符头（甲子/己卯/甲午/己酉日），每 5 天换一元
+ * 2. 符头先于交节日到 = 超神，后到 = 接气；每节依次用下一个节气的局
+ * 3. 芒种、大雪两节若超神满 9 天，下一个 15 天重复该节气（置闰），再进入夏至/冬至的接气
+ *
+ * 置闰取决于此前的累积，单看当天推不出来，所以从两年前起逐节推算。
+ * 起点一律按超神对齐（只可能对或超前一节），超前时到第一个芒种/大雪必然触发置闰而自动对齐。
  */
-function getYuanAndJuZhiRun(input: ChartInput, jieQiInfo: JieQiInfo): {
+const ZHI_RUN_LEAD_DAYS = 9;
+
+/** 公历日期 → 儒略日数（整数，取当日正午） */
+function toJdn(y: number, m: number, d: number): number {
+  return Math.round(Solar.fromYmdHms(y, m, d, 12, 0, 0).getJulianDay());
+}
+
+/** 交节日在 jdn 当天或之后的第一个节气 */
+function jieQiOnOrAfter(jdn: number): { name: JieQi; jdn: number } {
+  const jq = Solar.fromJulianDay(jdn - 1).getLunar().getNextJieQi(true);
+  const s = jq.getSolar();
+  return { name: jq.getName() as JieQi, jdn: toJdn(s.getYear(), s.getMonth(), s.getDay()) };
+}
+
+/** 置闰法：给定日（儒略日数 + 日干支序号 0=甲子），求所用节气与三元 */
+export function getZhiRunJieQi(dayJdn: number, dayGanZhiIdx: number): {
+  jieQi: JieQi;
+  yuan: '上元' | '中元' | '下元';
+} {
+  const blockStart = dayJdn - (dayGanZhiIdx % 15);
+  let b = blockStart - 15 * 48;
+  let term = jieQiOnOrAfter(b);
+  let leaped = false;
+  while (b < blockStart) {
+    const lead = term.jdn - b;
+    if (!leaped && (term.name === '芒种' || term.name === '大雪') && lead >= ZHI_RUN_LEAD_DAYS) {
+      leaped = true;
+    } else {
+      leaped = false;
+      term = jieQiOnOrAfter(term.jdn + 1);
+    }
+    b += 15;
+  }
+  const yuan = (['上元', '中元', '下元'] as const)[Math.floor((dayJdn - blockStart) / 5)];
+  return { jieQi: term.name, yuan };
+}
+
+function getYuanAndJuZhiRun(input: ChartInput): {
+  jieQi: JieQi;
   yuan: '上元' | '中元' | '下元';
   juNumber: number;
   dunType: '阳遁' | '阴遁';
@@ -202,52 +244,19 @@ function getYuanAndJuZhiRun(input: ChartInput, jieQiInfo: JieQiInfo): {
   const solar = input.isLunar
     ? Lunar.fromYmdHms(input.year, input.month, input.day, input.hour, input.minute, 0).getSolar()
     : Solar.fromYmdHms(input.year, input.month, input.day, input.hour, input.minute, 0);
-
   const lunar = solar.getLunar();
-  const dayGan = lunar.getDayGanExact() as TianGan;
-  const ganIndex = getGanIndex(dayGan);
-
-  // 计算当前日期距节气开始的天数
-  const inputDate = new Date(solar.getYear(), solar.getMonth() - 1, solar.getDay());
-  const jieQiDate = new Date(
-    jieQiInfo.currentDate.getFullYear(),
-    jieQiInfo.currentDate.getMonth(),
-    jieQiInfo.currentDate.getDate()
-  );
-  const daysSinceJieQi = Math.floor((inputDate.getTime() - jieQiDate.getTime()) / (24 * 60 * 60 * 1000));
-
-  // 节气起始日的天干序号
-  const jieQiGanIndex = ((ganIndex - daysSinceJieQi) % 10 + 10) % 10;
-
-  // 节气日距符头（甲日/旬首）的天数
-  // 甲=0, 所以 jieQiGanIndex 本身就是距前一个甲日的天数
-  const daysIntoXun = jieQiGanIndex;
-
-  // 当前日期距符头（甲日）的天数
-  const daysSinceFuTou = daysSinceJieQi + daysIntoXun;
-
-  let yuan: '上元' | '中元' | '下元';
-  let currentJieQi = jieQiInfo.current;
-
-  if (daysSinceFuTou < 5) {
-    yuan = '上元';
-  } else if (daysSinceFuTou < 10) {
-    yuan = '中元';
-  } else if (daysSinceFuTou < 15) {
-    yuan = '下元';
-  } else {
-    // 闰奇：三元已过，使用下一节气上元局数
-    currentJieQi = jieQiInfo.next;
-    yuan = '上元';
-  }
-
-  return lookupJu(currentJieQi, yuan);
+  const idx = getGanZhiIndex(lunar.getDayGanExact() as TianGan, lunar.getDayZhiExact() as DiZhi) - 1;
+  // getDayGanExact 在 23 点换日，儒略日数跟着进一天
+  const jdn = toJdn(solar.getYear(), solar.getMonth(), solar.getDay()) + (solar.getHour() >= 23 ? 1 : 0);
+  const { jieQi, yuan } = getZhiRunJieQi(jdn, idx);
+  return lookupJu(jieQi, yuan);
 }
 
 /**
  * 根据节气和三元查表取局数
  */
 function lookupJu(jieQi: JieQi, yuan: '上元' | '中元' | '下元'): {
+  jieQi: JieQi;
   yuan: '上元' | '中元' | '下元';
   juNumber: number;
   dunType: '阳遁' | '阴遁';
@@ -263,7 +272,7 @@ function lookupJu(jieQi: JieQi, yuan: '上元' | '中元' | '下元'): {
   const yuanIndex = yuan === '上元' ? 0 : yuan === '中元' ? 1 : 2;
   const juNumber = juArray[yuanIndex];
 
-  return { yuan, juNumber, dunType };
+  return { jieQi, yuan, juNumber, dunType };
 }
 
 /**
