@@ -26,7 +26,10 @@ export function NinePalaceGrid({ chart }: NinePalaceGridProps) {
         <span className="rounded-md bg-qimen-gold/10 px-2 py-1 text-qimen-gold">
           {chart.dunType} {chart.juNumber}局
         </span>
-        <span>{chart.yuan}</span>
+        <span>{chart.juJieQi}{chart.yuan}</span>
+        {chart.juJieQi !== chart.jieQi && (
+          <span className="text-qimen-text-secondary">实际节气: {chart.jieQi}</span>
+        )}
         <span>值符: <span className="star-color">{chart.zhiFu}</span></span>
         <span>值使: <span className="gate-color">{chart.zhiShi}门</span></span>
         <span className="text-qimen-text-secondary">旬首: {chart.xunShou}</span>

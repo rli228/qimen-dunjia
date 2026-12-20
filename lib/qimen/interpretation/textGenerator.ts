@@ -8,6 +8,7 @@ import type { QimenChart, Pattern, GanInteraction } from '../types';
 import type { PalaceIndex } from '../constants';
 import { PALACE_NAMES, PALACE_WUXING, GATE_FORTUNE, STAR_FORTUNE } from '../constants';
 import type { InterpretationResult, GateVitalityResult, GatePalaceResult, GateStemResult } from './interpreter';
+import { jieQiLabel } from '../algorithm';
 
 interface TextSection {
   title: string;
@@ -39,7 +40,7 @@ export function generateInterpretationText(
 
 function buildOverview(chart: QimenChart): TextSection {
   const lines: string[] = [];
-  lines.push(`此盘为${chart.dunType}${chart.juNumber}局，${chart.yuan}，节气${chart.jieQi}。`);
+  lines.push(`此盘为${chart.dunType}${chart.juNumber}局，${chart.yuan}，节气${jieQiLabel(chart)}。`);
   lines.push(`四柱：${chart.siZhu.year.gan}${chart.siZhu.year.zhi}年 ${chart.siZhu.month.gan}${chart.siZhu.month.zhi}月 ${chart.siZhu.day.gan}${chart.siZhu.day.zhi}日 ${chart.siZhu.hour.gan}${chart.siZhu.hour.zhi}时。`);
   lines.push(`旬首${chart.xunShou}，空亡${chart.kongWang.join('、')}。`);
   return { title: '盘面总览', content: lines.join('') };
