@@ -6,10 +6,13 @@ import type { QimenChart } from '@/lib/qimen/types';
 import { EVENT_TYPE_KEYS, type EventTypeKey } from '@/lib/qimen/interpretation/data/yongShen';
 import { analyzeYongShen } from '@/lib/qimen/interpretation/yongShenAnalysis';
 import { MarriagePanel } from './MarriagePanel';
+import { RecordButton } from '@/components/Research/RecordButton';
 
 interface Props {
   chart: QimenChart;
   defaultEventType?: EventTypeKey;
+  /** 求测问题。有问题才能登记留档 —— 没有问题的记录事后无从判断结果 */
+  question?: string;
 }
 
 const fortuneColor = {
@@ -32,7 +35,7 @@ const tierStyle = {
   '大凶': { bg: 'bg-qimen-red/10 border-qimen-red/30', text: 'text-qimen-red', badge: 'bg-qimen-red text-white' },
 };
 
-export function YongShenPanel({ chart, defaultEventType }: Props) {
+export function YongShenPanel({ chart, defaultEventType, question }: Props) {
   const [eventType, setEventType] = useState<EventTypeKey | null>(defaultEventType ?? null);
 
   const result = useMemo(() => {
@@ -145,6 +148,16 @@ export function YongShenPanel({ chart, defaultEventType }: Props) {
         <p className="py-4 text-center text-sm text-qimen-text-secondary">
           请选择一个事类开始分析
         </p>
+      )}
+
+      {/* 登记留档。显式操作而非自动 —— 见 RecordButton 注释 */}
+      {eventType && (
+        <RecordButton
+          key={`${eventType}|${JSON.stringify(chart.siZhu)}|${question ?? ''}`}
+          chart={chart}
+          eventType={eventType}
+          question={question}
+        />
       )}
     </div>
   );

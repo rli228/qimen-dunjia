@@ -18,6 +18,8 @@ import {
 } from './tools/index';
 import { serializeChart } from '@/lib/ai/buildPrompt';
 import { EVENT_TEMPLATES } from '@/lib/qimen/interpretation/data/yongShen';
+import { interpretChart } from '@/lib/qimen/interpretation/interpreter';
+import { getOverallVerdict } from '@/lib/qimen/interpretation/textGenerator';
 import type {
   AnalysisResult, ClassificationResult, EvaluationIssue, EventEmitter, ToolCallLog,
 } from './types';
@@ -32,7 +34,7 @@ function buildSystemPrompt(): string {
 【绝对规则】
 1. 盘面已由确定性算法排好，你**不能**自己推算或臆测任何盘面元素。要知道某宫的内容，调用 inspect_palace。
 2. 你引用的每一个盘面元素，必须逐字来自工具返回的内容。编造宫位、星门、格局或古籍原文，会被下游评估 agent 判为严重错误并打回重做。
-3. 必须先调用 analyze_yongshen 拿到规则引擎的判定，再形成自己的结论。若你的 tier 与规则引擎不同，必须在 reasoning 里明确说明"规则引擎判为 X，我判为 Y，理由是…"。
+3. 必须先调用 analyze_yongshen 拿到规则引擎的判定，再形成自己的结论。规则引擎有两个参考基准：用神 tier（针对本问题）和 <rule_verdict> 里的全盘综合判断。你的 tier 与任一基准不同，都必须在 reasoning 里明确说明"规则引擎判为 X，我判为 Y，理由是…"。两者冲突时以用神为主，全盘只说明大势。
 4. 工作完成后**必须**调用 ${SUBMIT_TOOL_NAME} 交卷。不要用普通文字作答。
 
 【工作流程】
@@ -64,10 +66,13 @@ function buildInitialMessage(
     e.quantitative && `⚠ 用户在问具体数量（${e.quantitative}）——需要给出定量判断，可参考河图数`,
   ].filter(Boolean);
 
+  const overall = getOverallVerdict(chart, interpretChart(chart));
   return [
     '<chart_data>',
     serializeChart(chart),
     '</chart_data>',
+    '',
+    `<rule_verdict tier="${overall.tier}" score="${overall.score}">规则解盘综合判断（全盘）：${overall.text}</rule_verdict>`,
     '',
     `<user_question>${question}</user_question>`,
     '',

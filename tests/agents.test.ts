@@ -6,6 +6,8 @@ import { analyzeYongShenTool, detectPatternsTool, inspectPalaceTool } from '../l
 import { searchCasesTool, searchClassicsTool } from '../lib/agents/tools/knowledgeTools';
 import { getToolsForEventType, submitAnalysisSchema } from '../lib/agents/tools/index';
 import { preflight } from '../lib/agents/evaluator';
+import { interpretChart } from '../lib/qimen/interpretation/interpreter';
+import { getOverallVerdict } from '../lib/qimen/interpretation/textGenerator';
 import seedCasesRaw from '../lib/qimen/research/seedCases.json';
 import type { ToolContext } from '../lib/agents/tools/registry';
 import type { CaseStudy } from '../lib/qimen/research/caseStudy';
@@ -180,6 +182,12 @@ describe('evaluator 预检', () => {
     expect(r.tierGap).toBeLessThanOrEqual(4);
     const same = preflight(makeAnalysis({ tier: r.ruleTier }), ctx);
     expect(same.tierGap).toBe(0);
+  });
+
+  it('同时报告与规则解盘全盘综合判断的偏离', () => {
+    const r = preflight(makeAnalysis({ tier: '大凶' }), ctx);
+    expect(r.overallTier).toBe(getOverallVerdict(ctx.chart, interpretChart(ctx.chart)).tier);
+    expect(preflight(makeAnalysis({ tier: r.overallTier }), ctx).overallGap).toBe(0);
   });
 });
 
@@ -563,5 +571,62 @@ describe('模型不肯调用终止工具时的兜底', () => {
     const r = await session.run();
     expect(r.headline).toBe('机遇尚可');
     expect(backend.parseJsonCalls.length).toBe(0);
+  });
+});
+
+// ─── 评估 agent 出错时的流水线行为 ──────────────────────────────────────────
+
+import { runPipeline } from '../lib/agents/pipeline';
+
+describe('评估 agent 出错', () => {
+  /** 分类器正常，评估器的结构化输出抛错（本地模型实测出现过） */
+  function evaluatorFailsBackend(
+    submit: unknown,
+    err: Error = new Error('本地模型的结构化输出不合 schema：verdict Invalid option'),
+  ): LlmBackend {
+    let parseCalls = 0;
+    return {
+      id: 'local', label: 'evaluator-fails', model: 'test',
+      async complete() {
+        return { text: '', toolCalls: [call('s1', SUBMIT_TOOL_NAME, submit)] };
+      },
+      async parseJson<T>(): Promise<T> {
+        if (parseCalls++ === 0) {
+          return {
+            eventType: '求职面试', confidence: 0.9, alternative: null, reasoning: '测试',
+            entities: { subject: null, counterparty: null, timeframe: null, quantitative: null, castTime: null },
+            needsClarification: false, clarifyingQuestion: null,
+          } as T;
+        }
+        throw err;
+      },
+    };
+  }
+  const input = { question: '面试能过吗', chartInput: { year: 2024, month: 3, day: 15, hour: 10, minute: 0 } };
+  const clean = { ...validSubmit, evidence: [{ element: '用神旺相', role: '主用神', effect: '利', source: 'rule' }] };
+
+  it('保留分析、标为未审核、不编分数，而不是整次作废', async () => {
+    const r = await runPipeline(evaluatorFailsBackend(clean), input, () => {});
+    expect(r.analysis.headline).toBe('机遇尚可');
+    expect(r.evaluation.verdict).toBe('unreviewed');
+    expect(r.evaluation.scores).toBeNull();
+    expect(r.degraded).toBeNull();
+  });
+
+  it('确定性预检查出幻觉时仍降级为规则引擎结论', async () => {
+    const r = await runPipeline(evaluatorFailsBackend({ ...clean, citedCaseIds: ['不存在的案例'] }), input, () => {});
+    expect(r.degraded).not.toBeNull();
+    expect(r.evaluation.verdict).toBe('reject');
+  });
+
+  it('账户类与代码错误照常抛出，不伪装成未审核', async () => {
+    const authErr = new Anthropic.AuthenticationError(401, undefined, 'invalid x-api-key', new Headers());
+    await expect(runPipeline(evaluatorFailsBackend(clean, authErr), input, () => {})).rejects.toBe(authErr);
+    await expect(runPipeline(evaluatorFailsBackend(clean, new TypeError('x is undefined')), input, () => {}))
+      .rejects.toBeInstanceOf(TypeError);
+  });
+
+  it('闸门对未审核结果直接收尾', () => {
+    expect(decideNextStep(makeEval({ verdict: 'unreviewed', scores: null }), 1, 1).action).toBe('stop');
   });
 });

@@ -8,6 +8,7 @@ import type { QimenChart, Pattern, GanInteraction } from '@/lib/qimen/types';
 import type { InterpretationResult } from '@/lib/qimen/interpretation/interpreter';
 import { PALACE_NAMES, PALACE_WUXING } from '@/lib/qimen/constants';
 import { JIEQI_WUXING } from '@/lib/qimen/interpretation/data/gateWuxing';
+import { getOverallVerdict } from '@/lib/qimen/interpretation/textGenerator';
 import { jieQiLabel } from '@/lib/qimen/algorithm';
 import type { PalaceIndex } from '@/lib/qimen/constants';
 
@@ -180,6 +181,13 @@ export function buildUserMessage(
     lines.push('</gate_palace>');
     lines.push('');
   }
+
+  const overall = getOverallVerdict(chart, interpretation);
+  lines.push(`<rule_verdict tier="${overall.tier}" score="${overall.score}">`);
+  lines.push(`规则解盘综合判断（全盘加权评分，不针对具体问题）：${overall.text}`);
+  lines.push('这是参考基准：你的结论若与之不同，必须明确写出"规则解盘判为 X，我判为 Y，理由是…"。');
+  lines.push('</rule_verdict>');
+  lines.push('');
 
   if (options.question) {
     lines.push(`<user_question>${options.question}</user_question>`);

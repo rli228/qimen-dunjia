@@ -113,8 +113,10 @@ export interface EvaluationIssue {
 }
 
 export interface EvaluationResult {
-  verdict: 'accept' | 'revise' | 'reject';
-  scores: EvaluationScores;
+  /** unreviewed = 评估 agent 本身出错，分析未经 LLM 审核（确定性预检仍已通过） */
+  verdict: 'accept' | 'revise' | 'reject' | 'unreviewed';
+  /** unreviewed 时为 null —— 没人打过分，不能编分数 */
+  scores: EvaluationScores | null;
   issues: EvaluationIssue[];
   /** 给用户看的一句话评语 */
   note: string;

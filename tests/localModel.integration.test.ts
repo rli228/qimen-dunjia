@@ -67,8 +67,9 @@ d(`本地模型集成（${OLLAMA_MODEL}）`, () => {
     expect(result.analysis.evidence.length).toBeGreaterThan(0);
     expect(result.analysis.headline.length).toBeGreaterThan(0);
 
-    // 评估器四个维度都打了分
-    for (const v of Object.values(result.evaluation.scores)) {
+    // 评估器四个维度都打了分 —— 未审核意味着评估器挂了，测试必须失败
+    expect(result.evaluation.verdict).not.toBe('unreviewed');
+    for (const v of Object.values(result.evaluation.scores!)) {
       expect(v).toBeGreaterThanOrEqual(1);
       expect(v).toBeLessThanOrEqual(5);
     }

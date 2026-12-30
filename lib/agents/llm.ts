@@ -205,6 +205,17 @@ const OLLAMA_NUM_CTX = Number(process.env.OLLAMA_NUM_CTX ?? 16384);
  */
 const OLLAMA_NUM_PREDICT = Number(process.env.OLLAMA_NUM_PREDICT ?? 2048);
 
+/**
+ * 采样参数。日常用 0.6；评测时设 OLLAMA_TEMPERATURE=0 OLLAMA_SEED=<n>，
+ * 否则同一案例两次跑结论不同，8 个案例的命中率光靠随机就能从 2 掉到 0，调提示词无从比较。
+ */
+const envNumber = (v: string | undefined) => (v?.trim() && Number.isFinite(Number(v)) ? Number(v) : undefined);
+const OLLAMA_SEED = envNumber(process.env.OLLAMA_SEED);
+export const OLLAMA_SAMPLING = {
+  temperature: envNumber(process.env.OLLAMA_TEMPERATURE) ?? 0.6,
+  ...(OLLAMA_SEED !== undefined ? { seed: OLLAMA_SEED } : {}),
+};
+
 interface OllamaToolCall {
   /** 新版 Ollama 会给 id，旧版不给 —— 两种都要能跑 */
   id?: string;
@@ -249,7 +260,7 @@ class OllamaBackend implements LlmBackend {
           options: {
             num_ctx: OLLAMA_NUM_CTX,
             num_predict: OLLAMA_NUM_PREDICT,
-            temperature: 0.6,
+            ...OLLAMA_SAMPLING,
           },
           ...body,
         }),

@@ -25,6 +25,14 @@ export async function POST(request: NextRequest) {
   const provider: ProviderId = request.headers.get('x-provider') === 'local' ? 'local' : 'anthropic';
   const apiKey = request.headers.get('x-api-key');
 
+  // 与 AgentPanel 读同一个构建期内联的开关（见 next.config.mjs）
+  if (provider === 'local' && process.env.LOCAL_MODEL_ENABLED !== '1') {
+    return Response.json(
+      { error: '本地模型仅在本机运行本项目时可用（npm run dev），线上部署连不到你电脑上的 Ollama' },
+      { status: 400 }
+    );
+  }
+
   // 本地模型不需要密钥；走 Claude 则必须有合法 key
   if (provider === 'anthropic' && !isValidKey(apiKey)) {
     return Response.json({ error: '请提供有效的 Anthropic API Key（sk-ant- 开头）' }, { status: 401 });

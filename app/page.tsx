@@ -110,7 +110,7 @@ export default function HomePage() {
             <NinePalaceGrid chart={chart} />
           </div>
           <div className="mx-auto max-w-2xl space-y-4">
-            <YongShenPanel chart={chart} />
+            <YongShenPanel chart={chart} question={question} />
             <CollapsibleSection title="规则解盘">
               <RuleInterpretation chart={chart} question={question} bare />
             </CollapsibleSection>

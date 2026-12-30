@@ -9,6 +9,9 @@ import { EVENT_TEMPLATES } from '@/lib/qimen/interpretation/data/yongShen';
 import type { EvaluationScores } from '@/lib/agents/types';
 import type { ProviderId } from '@/lib/agents/llm';
 
+/** 构建期由 next.config.mjs 内联；与 /api/agent 的判断是同一个开关 */
+const LOCAL_MODEL_ENABLED = process.env.LOCAL_MODEL_ENABLED === '1';
+
 const TIER_COLOR: Record<string, string> = {
   '大吉': 'text-qimen-red', '小吉': 'text-qimen-gold', '平': 'text-qimen-text-secondary',
   '小凶': 'text-qimen-blue', '大凶': 'text-qimen-purple',
@@ -56,16 +59,19 @@ export function AgentPanel({ bare }: { bare?: boolean }) {
         <div className="flex gap-2">
           {([
             ['anthropic', 'Claude', '需 API Key，质量高'],
-            ['local', '本地模型', '免费，需先跑 ollama serve'],
+            ['local', '本地模型', LOCAL_MODEL_ENABLED
+              ? '免费，需先跑 ollama serve'
+              : '仅在本机运行本项目时可用（npm run dev）'],
           ] as const).map(([value, label, hint]) => (
             <button
               key={value}
               onClick={() => setProvider(value)}
+              disabled={value === 'local' && !LOCAL_MODEL_ENABLED}
               title={hint}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                 provider === value
                   ? 'bg-qimen-gold text-white'
-                  : 'bg-qimen-bg text-qimen-text-secondary hover:text-qimen-text'
+                  : 'bg-qimen-bg text-qimen-text-secondary enabled:hover:text-qimen-text'
               }`}
             >
               {label}
@@ -275,23 +281,26 @@ export function AgentPanel({ bare }: { bare?: boolean }) {
               <span className={`rounded px-2 py-0.5 text-xs font-medium ${
                 r.evaluation.verdict === 'accept' ? 'bg-qimen-green/15 text-qimen-green'
                 : r.evaluation.verdict === 'revise' ? 'bg-qimen-blue/15 text-qimen-blue'
+                : r.evaluation.verdict === 'unreviewed' ? 'bg-qimen-gold/15 text-qimen-gold'
                 : 'bg-qimen-red/15 text-qimen-red'
               }`}>
-                {r.evaluation.verdict === 'accept' ? '通过' : r.evaluation.verdict === 'revise' ? '有保留' : '不通过'}
+                {r.evaluation.verdict === 'accept' ? '通过' : r.evaluation.verdict === 'revise' ? '有保留' : r.evaluation.verdict === 'unreviewed' ? '未审核' : '不通过'}
                 {r.revisions > 0 && ` · 修订 ${r.revisions} 次`}
               </span>
             </div>
 
-            <div className="mt-2 grid grid-cols-4 gap-2">
-              {(Object.keys(SCORE_LABELS) as (keyof EvaluationScores)[]).map(k => (
-                <div key={k} className="text-center">
-                  <p className="text-[10px] text-qimen-text-secondary">{SCORE_LABELS[k]}</p>
-                  <p className={`text-sm font-medium ${r.evaluation.scores[k] >= 4 ? 'text-qimen-green' : r.evaluation.scores[k] >= 3 ? 'text-qimen-gold' : 'text-qimen-red'}`}>
-                    {r.evaluation.scores[k]}/5
-                  </p>
-                </div>
-              ))}
-            </div>
+            {r.evaluation.scores && (
+              <div className="mt-2 grid grid-cols-4 gap-2">
+                {(Object.keys(SCORE_LABELS) as (keyof EvaluationScores)[]).map(k => (
+                  <div key={k} className="text-center">
+                    <p className="text-[10px] text-qimen-text-secondary">{SCORE_LABELS[k]}</p>
+                    <p className={`text-sm font-medium ${r.evaluation.scores![k] >= 4 ? 'text-qimen-green' : r.evaluation.scores![k] >= 3 ? 'text-qimen-gold' : 'text-qimen-red'}`}>
+                      {r.evaluation.scores![k]}/5
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
 
             <p className="mt-2 text-xs text-qimen-text-secondary">{r.evaluation.note}</p>
 
