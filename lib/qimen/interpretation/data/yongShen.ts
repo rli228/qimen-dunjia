@@ -9,7 +9,7 @@
  * 为主用神，与本门断法不合。
  *
  * 用神类型：
- * - 'gan':   在九宫中查找天盘干或地盘干匹配
+ * - 'gan':   在九宫中查找天盘干匹配（searchScope 为 diPan 时查地盘干）
  * - 'gate':  在九宫中查找八门匹配
  * - 'star':  在九宫中查找九星匹配
  * - 'deity': 在九宫中查找八神匹配
@@ -32,7 +32,7 @@ export interface YongShenRole {
    * tianYi —— 天乙，即值符落宫的地盘原星。官司类以之为被告。
    */
   targetSource?: 'dayGan' | 'hourGan' | 'zhiFu' | 'zhiShi' | 'yearGan' | 'monthGan' | 'tianYi';
-  searchScope?: 'tianPan' | 'diPan';  // 限定搜索天盘或地盘（默认两盘都搜）
+  searchScope?: 'tianPan' | 'diPan';  // 搜索天盘或地盘（默认天盘）
 }
 
 export interface EventTemplate {

@@ -138,15 +138,9 @@ function locateYongShen(chart: QimenChart, role: YongShenRole): YongShenLocation
     const p = chart.palaces[idx];
 
     if (role.type === 'gan') {
-      const scope = role.searchScope;
-      if (scope === 'diPan') {
-        if (p.diPanGan === target) { foundPalace = idx; break; }
-      } else if (scope === 'tianPan') {
-        if (p.tianPanGan === target) { foundPalace = idx; break; }
-      } else {
-        // 默认：优先匹配天盘干，其次地盘干
-        if (p.tianPanGan === target || p.diPanGan === target) { foundPalace = idx; break; }
-      }
+      // 用神取天盘干；仅显式标注 diPan 的角色（如主队）取地盘
+      const gan = role.searchScope === 'diPan' ? p.diPanGan : p.tianPanGan;
+      if (gan === target) { foundPalace = idx; break; }
     } else if (role.type === 'gate') {
       if (idx !== 5 && p.gate === target) {
         foundPalace = idx;
@@ -164,6 +158,11 @@ function locateYongShen(chart: QimenChart, role: YongShenRole): YongShenLocation
         break;
       }
     }
+  }
+
+  // 中五宫的天盘干随天禽寄于天芮所落之宫，不在中五宫
+  if (foundPalace === 5 && role.type === 'gan' && role.searchScope !== 'diPan') {
+    foundPalace = ([1, 2, 3, 4, 6, 7, 8, 9] as PalaceIndex[]).find(i => chart.palaces[i].lodgedStar === '天禽') ?? 5;
   }
 
   if (!foundPalace) {
