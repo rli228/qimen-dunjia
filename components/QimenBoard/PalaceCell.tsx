@@ -7,10 +7,11 @@ import { PALACE_WUXING } from '@/lib/qimen/constants';
 interface PalaceCellProps {
   palace: Palace;
   isZhiFuPalace: boolean;
+  isMaPalace?: boolean;
   onClick?: () => void;
 }
 
-export function PalaceCell({ palace, isZhiFuPalace, onClick }: PalaceCellProps) {
+export function PalaceCell({ palace, isZhiFuPalace, isMaPalace, onClick }: PalaceCellProps) {
   const wuxing = PALACE_WUXING[palace.index];
 
   return (
@@ -47,6 +48,13 @@ export function PalaceCell({ palace, isZhiFuPalace, onClick }: PalaceCellProps) 
       {palace.isEmpty && (
         <span className="absolute -right-1 -top-1 rounded-full bg-qimen-red px-1 text-[10px] text-white">
           空
+        </span>
+      )}
+
+      {/* 马星标记 */}
+      {isMaPalace && (
+        <span title="时辰驿马" className="absolute -bottom-1 -right-1 rounded-full bg-qimen-green px-1 text-[10px] text-white">
+          马
         </span>
       )}
 

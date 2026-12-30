@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { QimenChart } from '@/lib/qimen/types';
 import type { PalaceIndex } from '@/lib/qimen/constants';
-import { PALACE_GRID } from '@/lib/qimen/constants';
+import { PALACE_GRID, PALACE_NAMES } from '@/lib/qimen/constants';
 import { PalaceCell } from './PalaceCell';
 import { PalaceDetail } from './PalaceDetail';
 
@@ -36,6 +36,11 @@ export function NinePalaceGrid({ chart }: NinePalaceGridProps) {
         <span className="text-qimen-text-secondary">
           空亡: {chart.kongWang.join('、')}
         </span>
+        {chart.maStar && (
+          <span className="text-qimen-text-secondary">
+            马星: {PALACE_NAMES[chart.maStar - 1]}{chart.maStar}宫
+          </span>
+        )}
       </div>
 
       {/* 四柱 */}
@@ -66,6 +71,7 @@ export function NinePalaceGrid({ chart }: NinePalaceGridProps) {
               key={palaceIdx}
               palace={palace}
               isZhiFuPalace={isZhiFu}
+              isMaPalace={palaceIdx === chart.maStar}
               onClick={() => setSelectedPalace(palaceIdx)}
             />
           );

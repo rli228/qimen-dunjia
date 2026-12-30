@@ -72,3 +72,24 @@ describe('断盘准备：时干空亡', () => {
     expect(renderPreparation(prep)).toContain(`时干在${c.xunShou}旬`);
   });
 });
+
+describe('断盘准备：时辰驿马', () => {
+  const chart = generateChart({ year: 1996, month: 3, day: 24, hour: 11, minute: 45, method: '拆补法' }); // 午时
+
+  it('四个三合局的马各落其宫', () => {
+    // 申子辰→寅(艮8)，寅午戌→申(坤2)，巳酉丑→亥(乾6)，亥卯未→巳(巽4)
+    const cases: [number, number][] = [[23, 8], [11, 2], [9, 6], [5, 4]]; // 子、午、巳、卯时
+    for (const [hour, palace] of cases) {
+      const c = generateChart({ year: 1996, month: 3, day: 24, hour, minute: 45, method: '拆补法' });
+      expect(c.maStar, `${c.siZhu.hour.zhi}时`).toBe(palace);
+      expect(prepareChart(c).yiMa.palace).toBe(palace);
+    }
+  });
+
+  it('四干与用神带马星标志，文本列出驿马', () => {
+    const prep = prepareChart(chart, '失物寻找');
+    expect(prep.yiMa).toEqual({ hourZhi: '午', sanHe: '寅午戌', zhi: '申', palace: 2 });
+    for (const m of [...prep.siGan, ...prep.special]) expect(m.isMa).toBe(m.palace === 2);
+    expect(renderPreparation(prep)).toContain('时支午（寅午戌）马在申 → 坤2宫');
+  });
+});
