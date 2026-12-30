@@ -6,12 +6,14 @@
  *
  * 第二步：按时干所在六甲旬首标出空亡之宫。只论时干旬空，不论年、月、日旬空。
  *
+ * 第三步：按时支三合局标出驿马（马星）所在之宫。
+ *
  * 纯确定性计算，不调用 LLM。规则解盘、AI 面板、agent 与将来的 skill / 微调数据都从这里取同一份标注。
  */
 
 import type { QimenChart } from '../types';
 import type { PalaceIndex } from '../constants';
-import { PALACE_NAMES, XUN_SHOU, ZHI_PALACE } from '../constants';
+import { PALACE_NAMES, XUN_SHOU, ZHI_PALACE, YI_MA } from '../constants';
 import type { EventTypeKey, YongShenRole } from './data/yongShen';
 import { analyzeYongShen, findTianPanGan, ganToSanQi } from './yongShenAnalysis';
 
@@ -31,6 +33,7 @@ export interface SiGanMark {
   /** 本事类中此干所充当的角色，如日干＝求测之人 */
   roles: string[];
   isEmpty: boolean;
+  isMa: boolean;
 }
 
 export interface SpecialMark {
@@ -40,6 +43,7 @@ export interface SpecialMark {
   palace: PalaceIndex | null;
   weight: YongShenRole['weight'];
   isEmpty: boolean;
+  isMa: boolean;
 }
 
 export interface KongWangMark {
@@ -50,11 +54,19 @@ export interface KongWangMark {
   palaces: { palace: PalaceIndex; branches: string[] }[];
 }
 
+export interface YiMaMark {
+  hourZhi: string;          // 时支
+  sanHe: string;            // 时支所属三合局，如「寅午戌」
+  zhi: string;              // 马所在之支
+  palace: PalaceIndex;
+}
+
 export interface Preparation {
   siGan: SiGanMark[];
   /** 未给事类时为空 */
   special: SpecialMark[];
   kongWang: KongWangMark;
+  yiMa: YiMaMark;
 }
 
 function markKongWang(chart: QimenChart): KongWangMark {
@@ -73,8 +85,18 @@ function markKongWang(chart: QimenChart): KongWangMark {
   };
 }
 
+const SAN_HE = ['申子辰', '寅午戌', '巳酉丑', '亥卯未'];
+
+function markYiMa(chart: QimenChart): YiMaMark {
+  const hourZhi = chart.siZhu.hour.zhi;
+  const zhi = YI_MA[hourZhi];
+  return { hourZhi, sanHe: SAN_HE.find(g => g.includes(hourZhi))!, zhi, palace: ZHI_PALACE[zhi] };
+}
+
 export function prepareChart(chart: QimenChart, eventType?: EventTypeKey): Preparation {
   const isEmpty = (p: PalaceIndex | null) => p !== null && chart.palaces[p].isEmpty;
+  const yiMa = markYiMa(chart);
+  const isMa = (p: PalaceIndex | null) => p === yiMa.palace;
   const locations = eventType ? analyzeYongShen(chart, eventType).locations : [];
 
   const siGan = (Object.keys(PILLAR_LABEL) as Pillar[]).map(pillar => {
@@ -92,6 +114,7 @@ export function prepareChart(chart: QimenChart, eventType?: EventTypeKey): Prepa
         .filter(l => l.role.targetSource === PILLAR_SOURCE[pillar] && l.role.searchScope !== 'diPan')
         .map(l => l.role.label),
       isEmpty: isEmpty(palace),
+      isMa: isMa(palace),
     };
   });
 
@@ -105,13 +128,14 @@ export function prepareChart(chart: QimenChart, eventType?: EventTypeKey): Prepa
       palace: l.palace,
       weight: l.role.weight,
       isEmpty: isEmpty(l.palace),
+      isMa: isMa(l.palace),
     }));
 
-  return { siGan, special, kongWang: markKongWang(chart) };
+  return { siGan, special, kongWang: markKongWang(chart), yiMa };
 }
 
 const palaceText = (p: PalaceIndex | null) => (p ? `${PALACE_NAMES[p - 1]}${p}宫` : '未定位');
-const emptyText = (e: boolean) => (e ? ' ⚠空亡' : '');
+const flags = (m: { isEmpty: boolean; isMa: boolean }) => (m.isEmpty ? ' ⚠空亡' : '') + (m.isMa ? ' 🐎马星' : '');
 const TYPE_TEXT: Record<YongShenRole['type'], string> = { gan: '', gate: '门', star: '', deity: '' };
 
 /** 给 LLM 的文本形式 */
@@ -120,18 +144,20 @@ export function renderPreparation(prep: Preparation): string {
   for (const m of prep.siGan) {
     const jia = m.ganZhi[0] === '甲' ? `（甲遁${m.gan}）` : '';
     const roles = m.roles.length ? ` ＝ ${m.roles.join('、')}` : '';
-    lines.push(`${m.label} ${m.ganZhi}${jia} → ${palaceText(m.palace)}${emptyText(m.isEmpty)}${roles}`);
+    lines.push(`${m.label} ${m.ganZhi}${jia} → ${palaceText(m.palace)}${flags(m)}${roles}`);
   }
   if (prep.special.length) {
     lines.push('', '【本事用神】');
     for (const s of prep.special) {
       const main = s.weight === 3 ? '（主）' : '';
-      lines.push(`${s.label}${main}：${s.target}${TYPE_TEXT[s.type]} → ${palaceText(s.palace)}${emptyText(s.isEmpty)}`);
+      lines.push(`${s.label}${main}：${s.target}${TYPE_TEXT[s.type]} → ${palaceText(s.palace)}${flags(s)}`);
     }
   }
   const k = prep.kongWang;
   lines.push('', '【时干空亡】',
     `时干在${k.xunShou}旬（遁${k.yi}），空${k.branches.join('')} → ` +
     k.palaces.map(p => `${palaceText(p.palace)}（${p.branches.join('')}空）`).join('、'));
+  const m = prep.yiMa;
+  lines.push('', '【时辰驿马】', `时支${m.hourZhi}（${m.sanHe}）马在${m.zhi} → ${palaceText(m.palace)}`);
   return lines.join('\n');
 }

@@ -13,6 +13,7 @@ import {
   TIAN_GAN,
   JIA_HIDDEN,
   ZHI_PALACE,
+  YI_MA,
   type PalaceIndex,
   type StarName,
   type GateName,
@@ -338,5 +339,6 @@ export function generateChart(input: ChartInput): QimenChart {
     palaces,
     xunShou,
     kongWang,
+    maStar: ZHI_PALACE[YI_MA[siZhu.hour.zhi]],
   };
 }
