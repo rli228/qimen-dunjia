@@ -32,7 +32,7 @@ export interface YongShenRole {
    * tianYi —— 天乙，即值符落宫的地盘原星。官司类以之为被告。
    */
   targetSource?: 'dayGan' | 'hourGan' | 'zhiFu' | 'zhiShi' | 'yearGan' | 'monthGan' | 'tianYi';
-  searchScope?: 'tianPan' | 'diPan';  // 限定搜索天盘或地盘（默认两盘都搜）
+  searchScope?: 'tianPan' | 'diPan';  // 搜索天盘或地盘（默认天盘）
 }
 
 export interface EventTemplate {

@@ -138,15 +138,9 @@ function locateYongShen(chart: QimenChart, role: YongShenRole): YongShenLocation
     const p = chart.palaces[idx];
 
     if (role.type === 'gan') {
-      const scope = role.searchScope;
-      if (scope === 'diPan') {
-        if (p.diPanGan === target) { foundPalace = idx; break; }
-      } else if (scope === 'tianPan') {
-        if (p.tianPanGan === target) { foundPalace = idx; break; }
-      } else {
-        // 默认：优先匹配天盘干，其次地盘干
-        if (p.tianPanGan === target || p.diPanGan === target) { foundPalace = idx; break; }
-      }
+      // 用神取天盘干；仅显式标注 diPan 的角色（如主队）取地盘
+      const gan = role.searchScope === 'diPan' ? p.diPanGan : p.tianPanGan;
+      if (gan === target) { foundPalace = idx; break; }
     } else if (role.type === 'gate') {
       if (idx !== 5 && p.gate === target) {
         foundPalace = idx;
