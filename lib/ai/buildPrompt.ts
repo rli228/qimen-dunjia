@@ -10,6 +10,7 @@ import { PALACE_NAMES, PALACE_WUXING } from '@/lib/qimen/constants';
 import { JIEQI_WUXING } from '@/lib/qimen/interpretation/data/gateWuxing';
 import { getOverallVerdict } from '@/lib/qimen/interpretation/textGenerator';
 import { prepareChart, renderPreparation } from '@/lib/qimen/interpretation/preparation';
+import { judgeDiLi, renderDiLi } from '@/lib/qimen/interpretation/diLi';
 import { jieQiLabel } from '@/lib/qimen/algorithm';
 import type { PalaceIndex } from '@/lib/qimen/constants';
 
@@ -143,6 +144,7 @@ export function buildUserMessage(
 
   // 此路径的事类与用神模板不同表，只标四干
   lines.push('<preparation>', renderPreparation(prepareChart(chart)), '</preparation>', '');
+  lines.push('<judgment>', renderDiLi(judgeDiLi(chart)), '</judgment>', '');
 
   // 已检测的格局
   if (interpretation.patterns.length > 0) {
