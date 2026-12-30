@@ -20,6 +20,7 @@ import { serializeChart } from '@/lib/ai/buildPrompt';
 import { EVENT_TEMPLATES } from '@/lib/qimen/interpretation/data/yongShen';
 import { interpretChart } from '@/lib/qimen/interpretation/interpreter';
 import { getOverallVerdict } from '@/lib/qimen/interpretation/textGenerator';
+import { prepareChart, renderPreparation } from '@/lib/qimen/interpretation/preparation';
 import type {
   AnalysisResult, ClassificationResult, EvaluationIssue, EventEmitter, ToolCallLog,
 } from './types';
@@ -71,6 +72,10 @@ function buildInitialMessage(
     '<chart_data>',
     serializeChart(chart),
     '</chart_data>',
+    '',
+    '<preparation>',
+    renderPreparation(prepareChart(chart, classification.eventType)),
+    '</preparation>',
     '',
     `<rule_verdict tier="${overall.tier}" score="${overall.score}">规则解盘综合判断（全盘）：${overall.text}</rule_verdict>`,
     '',

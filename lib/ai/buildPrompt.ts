@@ -9,6 +9,7 @@ import type { InterpretationResult } from '@/lib/qimen/interpretation/interprete
 import { PALACE_NAMES, PALACE_WUXING } from '@/lib/qimen/constants';
 import { JIEQI_WUXING } from '@/lib/qimen/interpretation/data/gateWuxing';
 import { getOverallVerdict } from '@/lib/qimen/interpretation/textGenerator';
+import { prepareChart, renderPreparation } from '@/lib/qimen/interpretation/preparation';
 import { jieQiLabel } from '@/lib/qimen/algorithm';
 import type { PalaceIndex } from '@/lib/qimen/constants';
 
@@ -139,6 +140,9 @@ export function buildUserMessage(
   lines.push(serializeChart(chart));
   lines.push('</chart_data>');
   lines.push('');
+
+  // 此路径的事类与用神模板不同表，只标四干
+  lines.push('<preparation>', renderPreparation(prepareChart(chart)), '</preparation>', '');
 
   // 已检测的格局
   if (interpretation.patterns.length > 0) {

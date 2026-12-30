@@ -92,11 +92,20 @@ const PALACE_DIRECTION: Record<number, string> = {
 
 // ─── 定位用神 ────────────────────────────────────────────────────────────────
 
-function ganToSanQi(gan: string, zhi: string): string {
+/** 甲不上盘，遁于本旬旬首六仪之下 */
+export function ganToSanQi(gan: string, zhi: string): string {
   if (gan === '甲') {
     return JIA_HIDDEN[gan + zhi] ?? gan;
   }
   return gan;
+}
+
+/** 天盘干落宫。中五宫干在天盘上随天禽寄于天芮所落之宫，不落中五宫 */
+export function findTianPanGan(chart: QimenChart, gan: string): PalaceIndex | null {
+  const all = [1, 2, 3, 4, 5, 6, 7, 8, 9] as PalaceIndex[];
+  const idx = all.find(i => chart.palaces[i].tianPanGan === gan) ?? null;
+  if (idx !== 5) return idx;
+  return all.find(i => chart.palaces[i].lodgedStar === '天禽') ?? 5;
 }
 
 /** 天乙 —— 值符落宫的**地盘原星**，官司类以之为被告 */
@@ -139,8 +148,8 @@ function locateYongShen(chart: QimenChart, role: YongShenRole): YongShenLocation
 
     if (role.type === 'gan') {
       // 用神取天盘干；仅显式标注 diPan 的角色（如主队）取地盘
-      const gan = role.searchScope === 'diPan' ? p.diPanGan : p.tianPanGan;
-      if (gan === target) { foundPalace = idx; break; }
+      if (role.searchScope !== 'diPan') { foundPalace = findTianPanGan(chart, target); break; }
+      if (p.diPanGan === target) { foundPalace = idx; break; }
     } else if (role.type === 'gate') {
       if (idx !== 5 && p.gate === target) {
         foundPalace = idx;
@@ -158,11 +167,6 @@ function locateYongShen(chart: QimenChart, role: YongShenRole): YongShenLocation
         break;
       }
     }
-  }
-
-  // 中五宫的天盘干随天禽寄于天芮所落之宫，不在中五宫
-  if (foundPalace === 5 && role.type === 'gan' && role.searchScope !== 'diPan') {
-    foundPalace = ([1, 2, 3, 4, 6, 7, 8, 9] as PalaceIndex[]).find(i => chart.palaces[i].lodgedStar === '天禽') ?? 5;
   }
 
   if (!foundPalace) {
