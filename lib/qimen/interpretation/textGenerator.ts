@@ -8,6 +8,7 @@ import type { QimenChart, Pattern, GanInteraction } from '../types';
 import type { PalaceIndex } from '../constants';
 import { PALACE_NAMES, PALACE_WUXING, GATE_FORTUNE, STAR_FORTUNE } from '../constants';
 import type { InterpretationResult, GateVitalityResult, GatePalaceResult, GateStemResult } from './interpreter';
+import type { Tier } from './yongShenAnalysis';
 import { jieQiLabel } from '../algorithm';
 
 interface TextSection {
@@ -261,8 +262,15 @@ function buildGateStemSection(gateStem: GateStemResult[]): TextSection {
 
 // ─── 综合判断 ────────────────────────────────────────────────────────────────
 
-function buildSummary(chart: QimenChart, result: InterpretationResult): TextSection {
-  const lines: string[] = [];
+export interface OverallVerdict {
+  /** 与用神 tier 同一量表，便于比较；但这是全盘吉凶，不针对具体问题 */
+  tier: Tier;
+  score: number;
+  text: string;
+}
+
+/** 规则解盘【综合判断】：全盘加权评分。AI 面板与 agent 流水线都拿它作参考基准 */
+export function getOverallVerdict(chart: QimenChart, result: InterpretationResult): OverallVerdict {
   let score = 0; // 简易吉凶评分
 
   // 格局加分
@@ -306,25 +314,24 @@ function buildSummary(chart: QimenChart, result: InterpretationResult): TextSect
     if (zhiShiVit.vitality === '囚' || zhiShiVit.vitality === '死') score -= 1;
   }
 
+  if (score >= 5) return { tier: '大吉', score, text: '此盘整体偏吉，利于行动、求谋。格局吉利因素较多，可积极把握机会。' };
+  if (score >= 2) return { tier: '小吉', score, text: '此盘小吉，有利因素略多于不利。可以行动但需注意防范风险。' };
+  if (score >= -2) return { tier: '平', score, text: '此盘吉凶参半，形势不明朗。建议谨慎行事，观望为主，不宜冒进。' };
+  if (score >= -5) return { tier: '小凶', score, text: '此盘偏凶，不利因素较多。宜守不宜攻，暂缓重大决策，等待时机。' };
+  return { tier: '大凶', score, text: '此盘大凶，多重凶格凶应叠加。强烈建议暂停行动，静待转机。' };
+}
+
+function buildSummary(chart: QimenChart, result: InterpretationResult): TextSection {
+  const lines: string[] = [];
+
   // 空亡减分
   const emptyPalaces = Object.values(chart.palaces).filter(p => p.isEmpty);
   if (emptyPalaces.length > 0) {
     lines.push(`注意：${emptyPalaces.map(p => PALACE_NAMES[p.index - 1] + p.index + '宫').join('、')}落空亡，该宫位所主之事力量减弱。`);
   }
 
-  // 综合评语
   lines.push('');
-  if (score >= 5) {
-    lines.push('【综合判断】此盘整体偏吉，利于行动、求谋。格局吉利因素较多，可积极把握机会。');
-  } else if (score >= 2) {
-    lines.push('【综合判断】此盘小吉，有利因素略多于不利。可以行动但需注意防范风险。');
-  } else if (score >= -2) {
-    lines.push('【综合判断】此盘吉凶参半，形势不明朗。建议谨慎行事，观望为主，不宜冒进。');
-  } else if (score >= -5) {
-    lines.push('【综合判断】此盘偏凶，不利因素较多。宜守不宜攻，暂缓重大决策，等待时机。');
-  } else {
-    lines.push('【综合判断】此盘大凶，多重凶格凶应叠加。强烈建议暂停行动，静待转机。');
-  }
+  lines.push(`【综合判断】${getOverallVerdict(chart, result).text}`);
 
   return { title: '综合判断', content: lines.join('\n') };
 }

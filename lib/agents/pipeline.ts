@@ -12,14 +12,13 @@ import type { ChartInput } from '@/lib/qimen/types';
 import type { CaseStudy } from '@/lib/qimen/research/caseStudy';
 import seedCasesRaw from '@/lib/qimen/research/seedCases.json';
 import { analyzeYongShen } from '@/lib/qimen/interpretation/yongShenAnalysis';
-import { analyzeTiming } from '@/lib/qimen/interpretation/timing';
-import { buildEvent } from '@/lib/qimen/research/eventStore';
+import { buildResearchRecord } from '@/lib/qimen/research/record';
 import { classify } from './classifier';
 import { createAnalystSession } from './analyst';
-import { evaluate } from './evaluator';
+import { evaluate, preflight } from './evaluator';
+import Anthropic from '@anthropic-ai/sdk';
 import { describeApiError, type LlmBackend } from './llm';
 import type { ToolContext } from './tools/index';
-import type { PalaceIndex } from '@/lib/qimen/constants';
 import type {
   PipelineInput, PipelineResult, EventEmitter,
   AnalysisResult, AnalysisEvidence, EvaluationResult,
@@ -103,6 +102,11 @@ export function decideNextStep(
         ?? evaluation.note
         ?? '评估判定该分析存在根本性错误',
     };
+  }
+
+  // 评估 agent 出错时没有分数可判；reject 已在上面处理，到这里说明确定性预检已通过
+  if (evaluation.verdict === 'unreviewed' || !evaluation.scores) {
+    return { action: 'stop', reason: '评估环节出错，本分析未经审核' };
   }
 
   if (evaluation.scores.grounding <= GATE.groundingFloor) {
@@ -242,15 +246,30 @@ export async function runPipeline(
     emit({ type: 'stage', stage: 'analyze', status: 'done', round });
 
     emit({ type: 'stage', stage: 'evaluate', status: 'start', round });
-    const { result } = await evaluate(backend, ctx, input.question, classification, analysis);
-    evaluation = result;
+    try {
+      ({ result: evaluation } = await evaluate(backend, ctx, input.question, classification, analysis));
+    } catch (err) {
+      // Key 无效、欠费、限流与代码 bug 不是「评估没过」，要让用户看到；只有模型输出不合 schema 这类才降级
+      if (err instanceof Anthropic.APIError || err instanceof TypeError || err instanceof ReferenceError) throw err;
+      // 评估器挂了不该让整次解盘作废：分析已经做完。纯代码的预检不依赖 LLM，照跑——
+      // 它查出确定的幻觉就按 reject 降级，否则保留分析、明确标为未审核
+      const pre = preflight(analysis, ctx);
+      const hallucinations = [...pre.unknownCaseIds.map(id => `引用了不存在的案例 ${id}`), ...pre.palaceMismatches];
+      evaluation = hallucinations.length
+        ? {
+            verdict: 'reject', scores: null, note: '评估环节出错，且预检发现分析引用了盘面中不存在的内容',
+            issues: [{ severity: '严重', category: 'grounding', detail: hallucinations.join('；'), fix: '' }],
+          }
+        : { verdict: 'unreviewed', scores: null, issues: [], note: '评估 agent 出错，本分析未经审核，仅通过了确定性预检' };
+      console.error('[pipeline] 评估 agent 出错：', describeApiError(err));
+    }
     emit({ type: 'evaluation', data: evaluation, round });
     emit({ type: 'stage', stage: 'evaluate', status: 'done', round });
 
     const decision = decideNextStep(evaluation, round, maxRevisions);
     if (decision.action === 'accept') break;
     if (decision.action === 'stop') {
-      evaluation = { ...evaluation, note: `${evaluation.note}（${decision.reason}）` };
+      if (evaluation.verdict !== 'unreviewed') evaluation = { ...evaluation, note: `${evaluation.note}（${decision.reason}）` };
       break;
     }
     if (decision.action === 'fallback') {
@@ -266,34 +285,18 @@ export async function runPipeline(
   // ── 研究记录 ──
   // 每次解盘都留档，否则永远无法得出真实准确率。
   // 服务端只负责构建，落盘由客户端完成（eventStore 用 localStorage）。
-  const ysPalaces = analyzeYongShen(chart, classification.eventType).locations
-    .map(l => l.palace)
-    .filter((p): p is PalaceIndex => p !== null);
-  const timing = analyzeTiming(chart, ysPalaces);
-
-  const record = buildEvent(chart, classification.eventType, input.question, {
+  const record = buildResearchRecord(chart, classification.eventType, input.question, {
     source: 'agent',
     questionMeta: {
       classifierConfidence: classification.confidence.toFixed(2),
       ...(classification.alternative ? { alternativeEventType: classification.alternative } : {}),
     },
-    prediction: {
-      agent: {
-        tier: analysis!.tier,
-        headline: analysis!.headline,
-        confidence: analysis!.confidence,
-        verdict: evaluation!.verdict,
-        degraded: degraded !== null,
-      },
-      timing: {
-        distance: timing.distance,
-        suggestedUnit: timing.suggestedUnit,
-        candidates: timing.candidates.map(c => ({
-          method: c.method,
-          value: c.value,
-          unit: c.unit,
-        })),
-      },
+    agent: {
+      tier: analysis!.tier,
+      headline: analysis!.headline,
+      confidence: analysis!.confidence,
+      verdict: evaluation!.verdict,
+      degraded: degraded !== null,
     },
   });
   emit({ type: 'record', data: record });

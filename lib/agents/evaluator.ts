@@ -20,6 +20,8 @@ import type { LlmBackend } from './llm';
 import { analyzeYongShen } from '@/lib/qimen/interpretation/yongShenAnalysis';
 import type { Tier } from '@/lib/qimen/interpretation/yongShenAnalysis';
 import { PALACE_NAMES } from '@/lib/qimen/constants';
+import { interpretChart } from '@/lib/qimen/interpretation/interpreter';
+import { getOverallVerdict } from '@/lib/qimen/interpretation/textGenerator';
 import type { PalaceIndex } from '@/lib/qimen/constants';
 import type { ToolContext } from './tools/index';
 import type { AnalysisResult, ClassificationResult, EvaluationResult } from './types';
@@ -37,6 +39,10 @@ export interface PreflightReport {
   ruleTier: Tier;
   /** 分析师 tier 与规则引擎相差几级（0 = 一致） */
   tierGap: number;
+  /** 规则解盘全盘综合判断 tier（不针对具体问题） */
+  overallTier: Tier;
+  /** 分析师 tier 与全盘综合判断相差几级 */
+  overallGap: number;
   /** 引用中提到的宫位与实际盘面不符的项 */
   palaceMismatches: string[];
   ruleCoherence: '强' | '中' | '弱';
@@ -74,6 +80,8 @@ export function preflight(analysis: AnalysisResult, ctx: ToolContext): Preflight
 
   const rule = analyzeYongShen(ctx.chart, ctx.eventType);
   const tierGap = Math.abs(TIER_ORDER.indexOf(analysis.tier) - TIER_ORDER.indexOf(rule.tier));
+  const overallTier = getOverallVerdict(ctx.chart, interpretChart(ctx.chart)).tier;
+  const overallGap = Math.abs(TIER_ORDER.indexOf(analysis.tier) - TIER_ORDER.indexOf(overallTier));
 
   const palaceMismatches: string[] = [];
   for (const ev of analysis.evidence) {
@@ -87,6 +95,8 @@ export function preflight(analysis: AnalysisResult, ctx: ToolContext): Preflight
       analysis.evidence.some(e => e.source === 'case') && analysis.citedCaseIds.length === 0,
     ruleTier: rule.tier,
     tierGap,
+    overallTier,
+    overallGap,
     palaceMismatches,
     ruleCoherence: rule.coherence,
   };
@@ -96,6 +106,7 @@ function renderPreflight(r: PreflightReport): string {
   const lines = [
     `规则引擎 tier：${r.ruleTier}（信号一致性 ${r.ruleCoherence}）`,
     `分析师 tier 与规则引擎相差 ${r.tierGap} 级`,
+    `规则解盘全盘综合判断：${r.overallTier}，分析师与之相差 ${r.overallGap} 级`,
   ];
   lines.push(r.unknownCaseIds.length
     ? `⚠ 引用了案例库中不存在的 id：${r.unknownCaseIds.join('、')}（确认无误的幻觉）`
@@ -132,7 +143,7 @@ const SYSTEM_PROMPT = `你是奇门遁甲多 agent 系统中的「评估」环�
 你**不重新解盘**，只做质量把关。四个维度：
 
 1. grounding（接地性）—— 分析师引用的盘面元素是否真实存在。系统已做过确定性预检，预检结果是**事实**，你不能推翻它，只能采纳。
-2. ruleConsistency（规则一致性）—— 与规则引擎的判定是否一致。注意：**不一致本身不是错误**。规则引擎只是加权评分，分析师结合格局、案例得出不同结论是允许的，前提是他明确说明了理由。没说明理由的偏离才是问题。
+2. ruleConsistency（规则一致性）—— 与规则引擎的判定是否一致。参考基准有两个：用神 tier（针对本问题，为主）和全盘综合判断（大势，为辅）。注意：**不一致本身不是错误**。规则引擎只是加权评分，分析师结合格局、案例得出不同结论是允许的，前提是他明确说明了理由。没说明理由的偏离才是问题。
 3. relevance（相关性）—— 有没有回答用户真正问的问题。用户问"几块金牌"而回答"总体大吉"，就是答非所问。
 4. calibration（校准度）—— 措辞的确定性是否与证据强度匹配。这是玄学类应用最容易出问题的地方：证据薄弱时用绝对断言会误导用户。
 
