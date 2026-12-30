@@ -12,6 +12,7 @@ import {
   ROTATE_ORDER,
   TIAN_GAN,
   JIA_HIDDEN,
+  ZHI_PALACE,
   type PalaceIndex,
   type StarName,
   type GateName,
@@ -321,18 +322,8 @@ export function generateChart(input: ChartInput): QimenChart {
   }
 
   // 12. 标记空亡宫位
-  // 空亡地支对应的宫位
-  const zhiToPalace: Record<string, PalaceIndex> = {
-    '子': 1, '丑': 8, '寅': 8, '卯': 3, '辰': 4,
-    '巳': 4, '午': 9, '未': 2, '申': 2, '酉': 7,
-    '戌': 7, '亥': 6,
-  };
-  for (const zhi of kongWang) {
-    const palace = zhiToPalace[zhi];
-    if (palace && palaces[palace]) {
-      palaces[palace].isEmpty = true;
-    }
-  }
+  // 空亡地支所在之宫；一支空即整宫论空
+  for (const zhi of kongWang) palaces[ZHI_PALACE[zhi]].isEmpty = true;
 
   return {
     input,

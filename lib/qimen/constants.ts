@@ -138,6 +138,12 @@ export const XUN_SHOU = [
   { ganZhi: '甲寅', yiName: '癸', kongWang: ['子', '丑'] as DiZhi[] },
 ] as const;
 
+// 后天八卦地支归宫：坎子、艮丑寅、震卯、巽辰巳、离午、坤未申、兑酉、乾戌亥
+export const ZHI_PALACE: Record<DiZhi, PalaceIndex> = {
+  '子': 1, '丑': 8, '寅': 8, '卯': 3, '辰': 4, '巳': 4,
+  '午': 9, '未': 2, '申': 2, '酉': 7, '戌': 6, '亥': 6,
+};
+
 // ─── 二十四节气 ──────────────────────────────────────────────────────────────
 
 export const JIE_QI = [
