@@ -424,6 +424,28 @@ describe('动态用神解析', () => {
     expect(r.locations.find(l => l.role.label === '顶头上司')!.role.target).toBe(chart.zhiFu);
   });
 
+  // 以日干为失主，改写日干即可让失主指向任意干
+  const ownerPalace = (gan: string) => {
+    const c = { ...chart, siZhu: { ...chart.siZhu, day: { ...chart.siZhu.day, gan } } } as typeof chart;
+    return analyzeYongShen(c, '失物寻找').locations.find(l => l.role.label === '失主')!.palace;
+  };
+  const palaceIdx = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+
+  it('干类用神取天盘干，即使地盘同干在宫序上更靠前', () => {
+    const gan = palaceIdx.map(i => chart.palaces[i].tianPanGan).find(g => {
+      const tian = palaceIdx.find(i => chart.palaces[i].tianPanGan === g)!;
+      const di = palaceIdx.find(i => chart.palaces[i].diPanGan === g)!;
+      return di < tian && tian !== 5;
+    })!;
+    expect(gan, '本盘应存在地盘先于天盘的干').toBeDefined();
+    expect(ownerPalace(gan)).toBe(palaceIdx.find(i => chart.palaces[i].tianPanGan === gan));
+  });
+
+  it('中五宫干在天盘上随天禽寄宫，不落中五宫', () => {
+    const qin = palaceIdx.find(i => chart.palaces[i].lodgedStar === '天禽');
+    expect(ownerPalace(chart.palaces[5].diPanGan)).toBe(qin);
+  });
+
   it('官讼诉讼的被告取天乙 —— 值符落宫的地盘原星，不是乙奇', () => {
     // 书页 279 明确否定「以乙奇为被告」：「从易理上讲不通，经过实践验证也不准确」
     const r = analyzeYongShen(chart, '官讼诉讼');

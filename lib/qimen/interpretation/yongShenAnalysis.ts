@@ -160,6 +160,11 @@ function locateYongShen(chart: QimenChart, role: YongShenRole): YongShenLocation
     }
   }
 
+  // 中五宫的天盘干随天禽寄于天芮所落之宫，不在中五宫
+  if (foundPalace === 5 && role.type === 'gan' && role.searchScope !== 'diPan') {
+    foundPalace = ([1, 2, 3, 4, 6, 7, 8, 9] as PalaceIndex[]).find(i => chart.palaces[i].lodgedStar === '天禽') ?? 5;
+  }
+
   if (!foundPalace) {
     return {
       role: resolvedRole,
