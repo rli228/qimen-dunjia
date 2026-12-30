@@ -21,6 +21,7 @@ import { EVENT_TEMPLATES } from '@/lib/qimen/interpretation/data/yongShen';
 import { interpretChart } from '@/lib/qimen/interpretation/interpreter';
 import { getOverallVerdict } from '@/lib/qimen/interpretation/textGenerator';
 import { prepareChart, renderPreparation } from '@/lib/qimen/interpretation/preparation';
+import { judgeDiLi, renderDiLi } from '@/lib/qimen/interpretation/diLi';
 import type {
   AnalysisResult, ClassificationResult, EvaluationIssue, EventEmitter, ToolCallLog,
 } from './types';
@@ -76,6 +77,10 @@ function buildInitialMessage(
     '<preparation>',
     renderPreparation(prepareChart(chart, classification.eventType)),
     '</preparation>',
+    '',
+    '<judgment>',
+    renderDiLi(judgeDiLi(chart)),
+    '</judgment>',
     '',
     `<rule_verdict tier="${overall.tier}" score="${overall.score}">规则解盘综合判断（全盘）：${overall.text}</rule_verdict>`,
     '',

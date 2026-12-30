@@ -152,6 +152,35 @@ export const YI_MA: Record<DiZhi, DiZhi> = {
   '亥': '巳', '卯': '巳', '未': '巳',
 };
 
+// ─── 十二长生 ────────────────────────────────────────────────────────────────
+
+export const CHANG_SHENG_STAGES = ['长生', '沐浴', '冠带', '临官', '帝旺', '衰', '病', '死', '墓', '绝', '胎', '养'] as const;
+export type ChangShengStage = (typeof CHANG_SHENG_STAGES)[number];
+
+// 十干长生之支；阳干顺行，阴干逆行
+const CHANG_SHENG_START: Record<TianGan, DiZhi> = {
+  '甲': '亥', '乙': '午', '丙': '寅', '丁': '酉', '戊': '寅',
+  '己': '酉', '庚': '巳', '辛': '子', '壬': '申', '癸': '卯',
+};
+
+/** 天干寄某支的十二长生状态（阳顺阴逆） */
+export function changSheng(gan: TianGan, zhi: DiZhi): ChangShengStage {
+  const start = DI_ZHI.indexOf(CHANG_SHENG_START[gan]);
+  const at = DI_ZHI.indexOf(zhi);
+  const yang = TIAN_GAN.indexOf(gan) % 2 === 0;
+  return CHANG_SHENG_STAGES[((yang ? at - start : start - at) + 12) % 12];
+}
+
+// 十干入墓（奇门惯用表，与十二长生之墓不尽相同：乙按此表入坤，按阴干逆行则墓在戌）
+export const SHI_GAN_RU_MU: Partial<Record<TianGan, PalaceIndex>> = {
+  '乙': 2, '癸': 2, '丙': 6, '戊': 6, '丁': 8, '己': 8, '庚': 8, '辛': 4, '壬': 4,
+};
+
+// 六仪击刑：戊临震（子刑卯）、己临坤（戌刑未）、庚临艮（申刑寅）、辛临离（午自刑）、壬临巽（辰自刑）、癸临巽（寅刑巳）
+export const LIU_YI_JI_XING: Partial<Record<TianGan, PalaceIndex>> = {
+  '戊': 3, '己': 2, '庚': 8, '辛': 9, '壬': 4, '癸': 4,
+};
+
 // ─── 二十四节气 ──────────────────────────────────────────────────────────────
 
 export const JIE_QI = [
