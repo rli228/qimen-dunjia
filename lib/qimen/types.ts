@@ -76,8 +76,8 @@ export interface QimenChart {
   xunShou: string;               // 旬首（如"甲子"）
   kongWang: DiZhi[];              // 空亡地支
 
-  // 马星
-  maStar?: PalaceIndex;          // 马星所在宫位
+  // 马星（时支驿马）
+  maStar?: PalaceIndex;          // 马星所在宫位；generateChart 必填，旧存档可能缺
 }
 
 // ─── 格局判断结果 ────────────────────────────────────────────────────────────
